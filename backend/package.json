@@ -1,0 +1,24 @@
+{
+  "name": "footy-hoops-backend",
+  "version": "1.0.0",
+  "description": "FOOTY vs HOOPS Game Backend - 4 Game Modes",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.26.0",
+    "axios": "^1.4.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.0",
+    "socketflow": "^0.1.5",
+    "uuid": "^9.0.0",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  }
+}
