@@ -46,4 +46,12 @@ export const pvpAPI = {
   getQueueStatus: () => api.get('/pvp/queue-status')
 };
 
+export const penaltyAPI = {
+  joinQueue: (telegram_id) => api.post('/penalty/join-queue', { telegram_id }),
+  leaveQueue: (telegram_id) => api.post('/penalty/leave-queue', { telegram_id }),
+  getMatch: (match_id, telegram_id) => api.get(`/penalty/match/${match_id}?telegram_id=${telegram_id}`),
+  makeAction: (telegram_id, shoot_direction, dive_direction) =>
+    api.post('/penalty/action', { telegram_id, shoot_direction, dive_direction }),
+  getQueueStatus: () => api.get('/penalty/queue-status')
+};
 export default api;

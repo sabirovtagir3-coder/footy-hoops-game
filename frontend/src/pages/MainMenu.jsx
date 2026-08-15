@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { hapticFeedback, showAlert } from '../utils/telegram';
+import { connectWebSocket, disconnectWebSocket } from '../utils/wsManager';
 import PvpGame from './PvpGame';
+import PenaltyGame from './PenaltyGame';
 
 function MainMenu({ user, setUser }) {
   const [currentGame, setCurrentGame] = useState(null);
+
+  // ✅ ЕДИНОЕ WebSocket-подключение на весь сеанс пользователя
+  useEffect(() => {
+    connectWebSocket(user.telegram_id);
+    
+    return () => {
+      disconnectWebSocket();
+    };
+  }, [user.telegram_id]); 
 
   const games = [
     {
@@ -22,7 +33,7 @@ function MainMenu({ user, setUser }) {
       emoji: '⚽',
       color: '#e74c3c',
       reward: '+100 токенов за победу',
-      available: false
+      available: true  // ✅ ДОСТУПНО
     },
     {
       id: 'dunk',
@@ -73,6 +84,20 @@ function MainMenu({ user, setUser }) {
     return (
       <PvpGame 
         user={user} 
+        onBack={() => {
+          setCurrentGame(null);
+          handleUserUpdate();
+        }}
+        onUserUpdate={handleUserUpdate}
+      />
+    );
+  }
+
+  // Если играет в Penalty
+  if (currentGame === 'penalty') {
+    return (
+      <PenaltyGame
+        user={user}
         onBack={() => {
           setCurrentGame(null);
           handleUserUpdate();

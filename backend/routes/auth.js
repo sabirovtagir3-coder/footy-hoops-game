@@ -87,7 +87,7 @@ router.get('/user/:telegram_id', async (req, res) => {
         telegram_id: user.telegram_id,
         username: user.username,
         first_name: user.first_name,
-        team_choice: user.team_choice,
+        team_choice: user.team_choice,  
         footy_balance: user.footy_balance,
         hoops_balance: user.hoops_balance,
         footy_rating: user.footy_rating,

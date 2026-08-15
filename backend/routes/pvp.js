@@ -3,33 +3,8 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../utils/db');
 
-// ==================== ИСПОЛЬЗОВАТЬ ГЛОБАЛЬНУЮ MAP ДЛЯ WEBSOCKET ====================
-
-// Используем ГЛОБАЛЬНУЮ map из server.js
-const userWebSockets = global.userWebSockets || new Map();
-
-// Безопасная отправка сообщений через WebSocket
-function safeSend(telegramId, payload) {
-  try {
-    const ws = userWebSockets.get(telegramId);
-    if (!ws) {
-      console.log(`⚠️ WS не найдена для ${telegramId}`);
-      return false;
-    }
-    if (ws.readyState !== 1) { // 1 = OPEN
-      console.log(`⚠️ WS закрыта для ${telegramId} (readyState=${ws.readyState})`);
-      userWebSockets.delete(telegramId);
-      return false;
-    }
-    ws.send(JSON.stringify(payload));
-    console.log(`✅ Отправлено сообщение типа ${payload.type} для ${telegramId}`);
-    return true;
-  } catch (err) {
-    console.error('❌ WS send error:', err.message);
-    userWebSockets.delete(telegramId);
-    return false;
-  }
-}
+// ✅ ЕДИНСТВЕННЫЙ источник правды для WebSocket — из utils/websocket.js
+const { safeSend } = require('../utils/websocket');
 
 // ==================== СИСТЕМА ОЧЕРЕДИ ====================
 
@@ -201,9 +176,6 @@ async function tryCreateMatch() {
 
   console.log(`⚔️ Матч создан: ${footyPlayer.username} (FOOTY) vs ${hoopsPlayer.username} (HOOPS)`);
 
-  const ws1 = userWebSockets.get(footyPlayer.telegram_id);
-  const ws2 = userWebSockets.get(hoopsPlayer.telegram_id);
-
   safeSend(footyPlayer.telegram_id, {
     type: 'MATCH_FOUND',
     match_id: match_id,
@@ -337,10 +309,13 @@ function getRandomEvent() {
 function resolveRound(match) {
   const action1 = match.round_actions.player1;
   const action2 = match.round_actions.player2;
+
   const event1 = getRandomEvent();
   const event2 = getRandomEvent();
+
   let score1 = 0;
   let score2 = 0;
+
   if (action1 === action2) {
     score1 = 5;
     score2 = 5;
@@ -355,10 +330,13 @@ function resolveRound(match) {
     score1 = 3;
     score2 = 15;
   }
+
   if (event1) score1 += event1.bonus;
   if (event2) score2 += event2.bonus;
+
   match.player1_score += score1;
   match.player2_score += score2;
+
   match.rounds_history.push({
     round: match.current_round,
     player1_action: action1,
@@ -370,20 +348,24 @@ function resolveRound(match) {
     player1_total: match.player1_score,
     player2_total: match.player2_score
   });
+
   console.log(`📊 Раунд ${match.current_round}: ${match.player1.username} ${score1} - ${score2} ${match.player2.username}`);
   console.log(`📊 Счет после раунда: ${match.player1_score} - ${match.player2_score}`);
   console.log(`📊 Текущий раунд: ${match.current_round}, всего: ${match.total_rounds}`);
+
   match.round_actions = {};
   match.current_round++;
+
   // ✅ КРИТИЧЕСКИЙ КОД - ПРОВЕРКА ЗАВЕРШЕНИЯ
   console.log(`📊 Следующий раунд будет: ${match.current_round}`);
   console.log(`📊 Проверка: ${match.current_round} > ${match.total_rounds}? ${match.current_round > match.total_rounds}`);
+  
   if (match.current_round > match.total_rounds) {
     console.log(`🏆 МАТЧ ЗАВЕРШАЕТСЯ!`);
     return 'MATCH_END';
   }
+  
   return 'CONTINUE';
-
 }
 
 // ==================== КОНЕЦ МАТЧА ====================
@@ -478,13 +460,13 @@ async function endMatch(match) {
 
   console.log(`🏆 Матч закончен: ${match.winner_team} побеждает!`);
 
-  // Удалить из активных через 30 секунд
-  setTimeout(() => {
-    console.log(`🗑️ Очистка матча ${match.match_id}`);
-    userToMatch.delete(match.player1.telegram_id);
-    userToMatch.delete(match.player2.telegram_id);
-    activeMatches.delete(match.match_id);
-  }, 30000);
+  // ✅ Мгновенная очистка (без задержки): результат уже отправлен обоим
+  // игрокам через safeSend() ДО вызова endMatch(), так что данные не теряются.
+  // Немедленная очистка исключает баги со "старым" матчем при повторном join-queue.
+  console.log(`🗑️ Очистка матча ${match.match_id}`);
+  userToMatch.delete(match.player1.telegram_id);
+  userToMatch.delete(match.player2.telegram_id);
+  activeMatches.delete(match.match_id);
 }
 
 // ==================== ИНФОРМАЦИЯ О МАТЧЕ ====================
@@ -552,17 +534,5 @@ router.get('/queue-status', (req, res) => {
     active_matches: activeMatches.size
   });
 });
-
-// ==================== WebSocket HELPERS ====================
-
-router.registerWebSocket = (telegram_id, ws) => {
-  userWebSockets.set(telegram_id, ws);
-  console.log(`🔌 WebSocket registered for user ${telegram_id}`);
-};
-
-router.unregisterWebSocket = (telegram_id) => {
-  userWebSockets.delete(telegram_id);
-  console.log(`🔌 WebSocket unregistered for user ${telegram_id}`);
-};
 
 module.exports = router;
